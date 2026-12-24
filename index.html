@@ -55,18 +55,34 @@ async function fromPages(){          // fallback: the file on this site
   if(!r.ok) throw new Error('pages ' + r.status);
   return (await r.json()).url;
 }
+// Is the app really answering at that address? (After a restart the old address is dead for a few minutes
+// until the server publishes the new one.) A small picture from the app loads only if the app is up.
+function alive(u){
+  return new Promise(res => {
+    const img = new Image(); const t = setTimeout(() => { img.src = ''; res(false); }, 9000);
+    img.onload = () => { clearTimeout(t); res(true); };
+    img.onerror = () => { clearTimeout(t); res(false); };
+    img.src = u.trim().replace(/\/$/,'') + '/static/icon.svg?t=' + Date.now();
+  });
+}
+let tries = 0;
 async function go(){
+  tries++;
   document.getElementById('retry').style.display='none';
   document.getElementById('spin').style.display='block';
-  document.getElementById('msg').textContent='Opening Sunnstar Connector Finder…';
-  document.getElementById('sub').textContent='';
-  for (const get of [fromApi, fromPages]) {
-    try { const u = await get(); if (ok(u)) { location.replace(u.trim().replace(/\/$/,'') + '/'); return; } } catch(e) {}
+  let u = null;
+  // GitHub allows ~60 quick look-ups an hour per internet connection, so while waiting ask it only every 3rd time
+  const order = (tries <= 2 || tries % 3 === 0) ? [fromApi, fromPages] : [fromPages, fromApi];
+  for (const get of order) {
+    try { const x = await get(); if (ok(x)) { u = x; if (await alive(x)) break; } } catch(e) {}
   }
-  document.getElementById('spin').style.display='none';
-  document.getElementById('msg').textContent='The app is restarting. Please try again in 1 minute.';
-  document.getElementById('sub').textContent='If this keeps happening, check that the shop server computer is switched on.';
-  document.getElementById('retry').style.display='inline-block';
+  if (u && await alive(u)) { location.replace(u.trim().replace(/\/$/,'') + '/'); return; }
+  // not ready yet: keep waiting and open it by itself as soon as it answers
+  document.getElementById('msg').textContent = 'The app is starting up…';
+  document.getElementById('sub').textContent = 'This page opens it by itself as soon as it is ready (usually 1–3 minutes after the shop computer is switched on).' +
+      (tries > 18 ? ' It is taking long - please check that the shop server computer is on and connected to the internet.' : '');
+  if (tries > 18) document.getElementById('retry').style.display='inline-block';
+  setTimeout(go, 10000);
 }
 go();
 </script>
