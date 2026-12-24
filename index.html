@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="cache-control" content="no-cache">
+<title>Sunnstar Connector Finder</title>
+<style>
+  :root{--navy:#0b1530;--red:#d8322a}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--navy);
+    background:radial-gradient(800px 400px at 85% 0,rgba(216,50,42,.08),transparent 70%),linear-gradient(180deg,#f7f8fb,#eef0f5)}
+  .card{width:min(420px,100%);background:#fff;border-radius:24px;padding:30px 26px;text-align:center;
+    box-shadow:0 0 0 1px rgba(15,19,48,.05),0 24px 50px -24px rgba(15,19,48,.3)}
+  img{height:80px;width:auto;mix-blend-mode:multiply}
+  h1{font-size:1.35rem;margin:12px 0 4px;letter-spacing:-.02em}
+  h1 em{font-style:normal;color:var(--red)}
+  .pw{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:#80849b;font-weight:600}
+  .msg{margin:22px 0 6px;font-weight:600}
+  .spin{width:40px;height:40px;margin:18px auto 0;border-radius:50%;border:4px solid #eceef4;border-top-color:var(--red);animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  button{display:none;margin-top:16px;border:0;border-radius:14px;padding:13px 22px;font:inherit;font-weight:700;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,#e9463b,var(--red) 60%,#b8241c);box-shadow:0 8px 18px -8px rgba(216,50,42,.8)}
+  small{display:block;color:#80849b;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="logo.png" alt="Sunnstar">
+  <h1>Sunnstar Connector <em>Finder</em></h1>
+  <div class="pw">Powered by Sree Vinayaga Auto Agencies</div>
+  <div class="msg" id="msg">Opening Sunnstar Connector Finder…</div>
+  <div class="spin" id="spin"></div>
+  <button id="retry" onclick="go()">Try again</button>
+  <small id="sub"></small>
+</div>
+<script>
+// The app runs on the shop's server computer. Its internet link changes when that computer restarts;
+// the server writes the newest link into link.json of this site's repository. This page reads it and opens the app.
+const host = location.hostname;                       // e.g. sunnstar.github.io
+const owner = host.split('.')[0];
+const API = 'https://api.github.com/repos/' + owner + '/' + host + '/contents/link.json';
+const ok = u => typeof u === 'string' && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/?$/i.test(u.trim());
+
+async function fromApi(){            // newest, no CDN cache
+  const r = await fetch(API + '?t=' + Date.now(), {cache:'no-store', headers:{'Accept':'application/vnd.github+json'}});
+  if(!r.ok) throw new Error('api ' + r.status);
+  const j = await r.json();
+  return JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\s/g,''))))).url;
+}
+async function fromPages(){          // fallback: the file on this site
+  const r = await fetch('link.json?t=' + Date.now(), {cache:'no-store'});
+  if(!r.ok) throw new Error('pages ' + r.status);
+  return (await r.json()).url;
+}
+async function go(){
+  document.getElementById('retry').style.display='none';
+  document.getElementById('spin').style.display='block';
+  document.getElementById('msg').textContent='Opening Sunnstar Connector Finder…';
+  document.getElementById('sub').textContent='';
+  for (const get of [fromApi, fromPages]) {
+    try { const u = await get(); if (ok(u)) { location.replace(u.trim().replace(/\/$/,'') + '/'); return; } } catch(e) {}
+  }
+  document.getElementById('spin').style.display='none';
+  document.getElementById('msg').textContent='The app is restarting. Please try again in 1 minute.';
+  document.getElementById('sub').textContent='If this keeps happening, check that the shop server computer is switched on.';
+  document.getElementById('retry').style.display='inline-block';
+}
+go();
+</script>
+</body>
+</html>
